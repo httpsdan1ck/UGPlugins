@@ -1,0 +1,1036 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UG Plugins — RuneLite Automation</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --void: #07080c;
+            --surface: #0e1018;
+            --surface-2: #141726;
+            --line: rgba(255,255,255,0.09);
+            --line-strong: rgba(255,255,255,0.18);
+            --violet: #7c5cff;
+            --violet-soft: rgba(124,92,255,0.14);
+            --violet-dim: #5d44c4;
+            --lime: #c6ff6b;
+            --lime-soft: rgba(198,255,107,0.13);
+            --gold: #ffd24d;
+            --text: #f4f5fa;
+            --text-dim: #9499a8;
+            --text-faint: #5b6070;
+            --radius-lg: 20px;
+            --radius-md: 14px;
+            --radius-sm: 9px;
+            --font-display: 'Bricolage Grotesque', sans-serif;
+            --font-body: 'Plus Jakarta Sans', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+
+        body {
+            font-family: var(--font-body);
+            background: var(--void);
+            color: var(--text);
+            overflow-x: hidden;
+            position: relative;
+            line-height: 1.5;
+        }
+
+        a { color: inherit; }
+        button { font-family: inherit; }
+
+        :focus-visible {
+            outline: 2px solid var(--violet);
+            outline-offset: 3px;
+            border-radius: 4px;
+        }
+
+        /* ---------- Ambient background ---------- */
+        .bg-grid {
+            position: fixed;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(124,92,255,0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(124,92,255,0.05) 1px, transparent 1px);
+            background-size: 64px 64px;
+            mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, black, transparent 75%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .orb {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(110px);
+            opacity: 0.16;
+            pointer-events: none;
+            z-index: 0;
+        }
+        .orb-1 { width: 560px; height: 560px; background: var(--violet); top: -220px; right: -180px; }
+        .orb-2 { width: 460px; height: 460px; background: var(--lime); bottom: -200px; left: -180px; opacity: 0.09; }
+
+        @media (prefers-reduced-motion: no-preference) {
+            .bg-grid { animation: gridDrift 24s linear infinite; }
+            .orb-1 { animation: float 16s ease-in-out infinite; }
+            .orb-2 { animation: float 20s ease-in-out infinite reverse; }
+        }
+        @keyframes gridDrift { from { background-position: 0 0; } to { background-position: 64px 64px; } }
+        @keyframes float { 0%, 100% { transform: translate(0,0); } 50% { transform: translate(24px, 40px); } }
+
+        /* ---------- Reveal-on-scroll ---------- */
+        .reveal { opacity: 0; transform: translateY(22px); transition: opacity 0.7s ease, transform 0.7s ease; }
+        .reveal.is-visible { opacity: 1; transform: translateY(0); }
+        @media (prefers-reduced-motion: reduce) {
+            .reveal { opacity: 1; transform: none; transition: none; }
+        }
+
+        /* ---------- Header ---------- */
+        header {
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            z-index: 200;
+            padding: 1.1rem 5%;
+            background: rgba(7,8,12,0.5);
+            backdrop-filter: blur(14px);
+            border-bottom: 1px solid transparent;
+            transition: background 0.3s, border-color 0.3s;
+        }
+        header.is-scrolled {
+            background: rgba(7,8,12,0.85);
+            border-bottom-color: var(--line);
+        }
+
+        nav { max-width: 1320px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; }
+
+        .logo { display: flex; align-items: center; gap: 0.65rem; text-decoration: none; }
+        .logo-mark {
+            width: 38px; height: 38px;
+            border-radius: 10px;
+            background: linear-gradient(140deg, var(--violet), var(--violet-dim));
+            display: flex; align-items: center; justify-content: center;
+            font-family: var(--font-display);
+            font-weight: 800;
+            font-size: 1.1rem;
+            color: var(--text);
+            box-shadow: 0 0 0 1px var(--line-strong), 0 8px 24px -8px rgba(124,92,255,0.6);
+        }
+        .logo-text { font-family: var(--font-mono); font-size: 0.78rem; letter-spacing: 0.12em; color: var(--text-dim); text-transform: uppercase; }
+        .logo-text strong { color: var(--text); font-weight: 600; }
+
+        .nav-center { display: flex; gap: 2.4rem; }
+        .nav-center a {
+            font-size: 0.92rem; font-weight: 500; color: var(--text-dim);
+            text-decoration: none; transition: color 0.25s; position: relative;
+        }
+        .nav-center a:hover { color: var(--text); }
+
+        .nav-right { display: flex; align-items: center; gap: 0.9rem; }
+
+        .icon-btn {
+            width: 38px; height: 38px;
+            display: inline-flex; align-items: center; justify-content: center;
+            border: 1px solid var(--line); border-radius: var(--radius-sm);
+            color: var(--text-dim); background: var(--surface);
+            transition: all 0.25s;
+        }
+        .icon-btn svg { width: 18px; height: 18px; fill: currentColor; }
+        .icon-btn:hover { color: var(--violet); border-color: var(--violet); background: var(--violet-soft); }
+
+        .btn {
+            font-family: var(--font-display);
+            font-weight: 600;
+            font-size: 0.92rem;
+            border: none;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            transition: all 0.25s;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            white-space: nowrap;
+        }
+        .btn-sm { padding: 0.6rem 1.3rem; }
+        .btn-lg { padding: 0.95rem 1.9rem; font-size: 1rem; }
+
+        .btn-violet {
+            background: var(--violet);
+            color: #fff;
+            box-shadow: 0 10px 30px -10px rgba(124,92,255,0.7);
+        }
+        .btn-violet:hover { background: #8d6fff; transform: translateY(-2px); box-shadow: 0 14px 34px -10px rgba(124,92,255,0.8); }
+
+        .btn-ghost {
+            background: var(--surface);
+            color: var(--text);
+            border: 1px solid var(--line);
+        }
+        .btn-ghost:hover { border-color: var(--line-strong); background: var(--surface-2); transform: translateY(-2px); }
+
+        .btn-outline {
+            background: transparent;
+            color: var(--text-dim);
+            border: 1px solid var(--line);
+        }
+        .btn-outline:hover { color: var(--text); border-color: var(--violet); }
+
+        /* ---------- Eyebrow / section label ---------- */
+        .eyebrow {
+            font-family: var(--font-mono);
+            font-size: 0.78rem;
+            letter-spacing: 0.08em;
+            color: var(--violet);
+            text-transform: uppercase;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+        .eyebrow::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--violet); box-shadow: 0 0 0 4px var(--violet-soft); }
+
+        .section-head { max-width: 640px; margin: 0 auto 3.5rem; text-align: center; }
+        .section-head h2 {
+            font-family: var(--font-display);
+            font-size: clamp(2.1rem, 4vw, 3rem);
+            font-weight: 700;
+            letter-spacing: -0.01em;
+            margin-bottom: 0.9rem;
+        }
+        .section-head p { color: var(--text-dim); font-size: 1.08rem; }
+
+        section { position: relative; z-index: 10; max-width: 1320px; margin: 0 auto; padding: 0 5%; }
+
+        /* ---------- Hero ---------- */
+        .hero-wrap { padding: 9.5rem 5% 4rem; max-width: 1320px; margin: 0 auto; position: relative; z-index: 10; }
+        .hero {
+            display: grid;
+            grid-template-columns: 1.05fr 0.95fr;
+            gap: 4rem;
+            align-items: center;
+        }
+
+        .hero-pill {
+            display: inline-flex; align-items: center; gap: 0.6rem;
+            font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-dim);
+            background: var(--surface); border: 1px solid var(--line);
+            border-radius: 100px; padding: 0.45rem 1rem 0.45rem 0.7rem;
+            margin-bottom: 1.6rem;
+        }
+        .pulse-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 0 3px var(--lime-soft); flex-shrink: 0; }
+        @media (prefers-reduced-motion: no-preference) {
+            .pulse-dot { animation: pulse 2s ease-in-out infinite; }
+        }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+        .hero-pill .live-num { color: var(--lime); font-weight: 600; }
+
+        .hero h1 {
+            font-family: var(--font-display);
+            font-size: clamp(2.6rem, 5.4vw, 4.4rem);
+            font-weight: 700;
+            line-height: 1.05;
+            letter-spacing: -0.02em;
+            margin-bottom: 1.4rem;
+        }
+        .hero h1 .accent { color: var(--violet); }
+
+        .hero .subtitle { font-size: 1.18rem; color: var(--text-dim); margin-bottom: 2.2rem; max-width: 480px; }
+
+        .hero-ctas { display: flex; gap: 1rem; margin-bottom: 1.8rem; flex-wrap: wrap; }
+
+        .trust-line {
+            font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-faint);
+            letter-spacing: 0.03em;
+        }
+        .trust-line strong { color: var(--text-dim); font-weight: 500; }
+
+        /* ---------- Dashboard mockup (signature element) ---------- */
+        .dash {
+            background: linear-gradient(165deg, rgba(255,255,255,0.045), rgba(255,255,255,0.01));
+            border: 1px solid var(--line);
+            border-radius: var(--radius-lg);
+            backdrop-filter: blur(20px);
+            box-shadow: 0 30px 80px -30px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.05);
+            overflow: hidden;
+        }
+        .dash-bar {
+            display: flex; align-items: center; gap: 0.5rem;
+            padding: 0.85rem 1.1rem;
+            border-bottom: 1px solid var(--line);
+            background: rgba(255,255,255,0.02);
+        }
+        .dash-dot { width: 9px; height: 9px; border-radius: 50%; }
+        .dash-dot:nth-child(1) { background: var(--violet); }
+        .dash-dot:nth-child(2) { background: var(--gold); }
+        .dash-dot:nth-child(3) { background: var(--lime); }
+        .dash-bar .dash-title {
+            font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-faint);
+            margin-left: 0.5rem;
+        }
+
+        .dash-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            border-bottom: 1px solid var(--line);
+        }
+        .dash-stat { padding: 1.2rem 1rem; text-align: left; border-right: 1px solid var(--line); }
+        .dash-stat:last-child { border-right: none; }
+        .dash-stat .label {
+            font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.08em;
+            color: var(--text-faint); text-transform: uppercase; display: block; margin-bottom: 0.45rem;
+        }
+        .dash-stat .value {
+            font-family: var(--font-mono); font-weight: 600; font-size: 1.3rem; color: var(--text);
+        }
+        .dash-stat .value.lime { color: var(--lime); }
+        .dash-stat .value.gold { color: var(--gold); }
+
+        .dash-log {
+            padding: 1rem 1.1rem 1.2rem;
+            font-family: var(--font-mono);
+            font-size: 0.78rem;
+            min-height: 168px;
+            display: flex;
+            flex-direction: column;
+            gap: 0.55rem;
+        }
+        .dash-log .line { color: var(--text-faint); display: flex; gap: 0.6rem; opacity: 0; animation: logIn 0.5s ease forwards; }
+        .dash-log .line .ts { color: var(--text-faint); flex-shrink: 0; }
+        .dash-log .line .ok { color: var(--lime); }
+        .dash-log .line .info { color: var(--violet); }
+        @keyframes logIn { to { opacity: 1; } }
+        @media (prefers-reduced-motion: reduce) {
+            .dash-log .line { opacity: 1; animation: none; }
+        }
+
+        /* ---------- Status strip ---------- */
+        .status-strip {
+            max-width: 1320px; margin: 0 auto 7rem; padding: 0 5%;
+            position: relative; z-index: 10;
+        }
+        .status-strip-inner {
+            display: flex; align-items: center; justify-content: space-between;
+            flex-wrap: wrap; gap: 1.2rem;
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: var(--radius-md);
+            padding: 1rem 1.6rem;
+        }
+        .status-left { display: flex; align-items: center; gap: 0.6rem; font-family: var(--font-mono); font-size: 0.85rem; color: var(--lime); letter-spacing: 0.03em; }
+        .status-metrics { display: flex; gap: 2.2rem; flex-wrap: wrap; }
+        .status-metric { font-family: var(--font-mono); font-size: 0.82rem; color: var(--text-dim); }
+        .status-metric .num { color: var(--text); font-weight: 600; }
+
+        /* ---------- Features bento ---------- */
+        .features { margin-bottom: 8rem; }
+        .bento { display: flex; flex-direction: column; gap: 1.4rem; }
+        .bento-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.4rem; }
+
+        .bento-card {
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: var(--radius-lg);
+            padding: 2.2rem;
+            display: flex;
+            flex-direction: column;
+            transition: border-color 0.3s, transform 0.3s, background 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+        .bento-card:hover { border-color: var(--line-strong); background: var(--surface-2); transform: translateY(-4px); }
+
+        .bento-hero {
+            display: flex;
+            align-items: center;
+            gap: 2.4rem;
+            padding: 2.6rem;
+        }
+        .bento-hero .icon-box { margin-bottom: 0; flex-shrink: 0; }
+        .bento-hero .hero-copy { flex: 1; }
+        .bento-hero .behavior-tags { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 1.2rem; }
+        .bento-hero .behavior-tags span {
+            font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.04em; text-transform: uppercase;
+            color: var(--text-dim); border: 1px solid var(--line); border-radius: 100px; padding: 0.35rem 0.9rem;
+        }
+
+        .bento-card .icon-box {
+            width: 46px; height: 46px;
+            border-radius: var(--radius-sm);
+            background: var(--violet-soft);
+            border: 1px solid rgba(124,92,255,0.25);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.3rem;
+            margin-bottom: 1.4rem;
+        }
+        .bento-card h3 { font-family: var(--font-display); font-size: 1.35rem; font-weight: 700; margin-bottom: 0.7rem; }
+        .bento-card p { color: var(--text-dim); font-size: 1rem; line-height: 1.65; }
+        .bento-card .tag {
+            margin-top: auto; padding-top: 1.3rem;
+            font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-faint);
+            letter-spacing: 0.05em; text-transform: uppercase;
+        }
+
+        /* ---------- Showcase ---------- */
+        .showcase { margin-bottom: 8rem; text-align: center; }
+        .showcase-toggle {
+            position: relative;
+            display: inline-grid;
+            grid-template-columns: repeat(3, 1fr);
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: 100px;
+            padding: 4px;
+            margin: 0 auto 2.4rem;
+            --toggle-x: 0%;
+        }
+        .showcase-toggle button {
+            position: relative; z-index: 2;
+            padding: 0.55rem 1.5rem;
+            border: none; border-radius: 100px;
+            font-family: var(--font-mono); font-weight: 500; font-size: 0.82rem;
+            letter-spacing: 0.04em; text-transform: uppercase;
+            cursor: pointer; background: transparent; color: var(--text-faint);
+            transition: color 0.25s;
+        }
+        .showcase-toggle button.is-active { color: var(--void); }
+        .showcase-toggle .toggle-indicator {
+            position: absolute; top: 4px; left: 4px; bottom: 4px;
+            width: calc((100% - 8px) / 3);
+            background: var(--lime);
+            border-radius: 100px;
+            transition: transform 0.3s ease;
+            transform: translateX(var(--toggle-x));
+            z-index: 1;
+        }
+
+        .device-frame {
+            margin: 0 auto; max-width: 980px;
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            box-shadow: 0 30px 80px -30px rgba(0,0,0,0.7);
+            text-align: left;
+        }
+        .device-bar { display: flex; align-items: center; gap: 0.5rem; padding: 0.8rem 1.1rem; border-bottom: 1px solid var(--line); }
+        .device-bar .dash-title { font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-faint); margin-left: 0.5rem; }
+        .showcase-video { position: relative; min-height: 220px; background: var(--void); }
+        .yt-wrap { position: relative; width: 100%; aspect-ratio: 16 / 9; display: none; }
+        .yt-wrap.is-active { display: block; }
+        .yt-wrap iframe {
+            position: absolute; inset: 0;
+            width: 100%; height: 100%;
+            border: 0;
+            pointer-events: none; /* blocks clicks on the video itself; only our volume control below is interactive */
+        }
+        .yt-volume {
+            position: absolute;
+            bottom: 14px; right: 14px;
+            z-index: 5;
+            display: none;
+            align-items: center;
+            gap: 0.7rem;
+            background: rgba(7,8,12,0.7);
+            backdrop-filter: blur(8px);
+            border: 1px solid var(--line);
+            border-radius: 100px;
+            padding: 0.5rem 1rem;
+        }
+        .yt-volume.is-visible { display: flex; }
+        .yt-mute-btn {
+            width: 26px; height: 26px;
+            display: flex; align-items: center; justify-content: center;
+            background: rgba(255,255,255,0.08); border: none; border-radius: 50%; cursor: pointer;
+            color: var(--text); padding: 0; flex-shrink: 0;
+        }
+        .yt-mute-btn:hover { color: var(--lime); background: rgba(255,255,255,0.14); }
+        .yt-mute-btn svg {
+            width: 16px; height: 16px;
+            fill: none; stroke: currentColor;
+            stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+        }
+        .yt-volume input[type="range"] {
+            width: 90px;
+            accent-color: var(--violet);
+            cursor: pointer;
+        }
+        .showcase-placeholder {
+            position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+            font-family: var(--font-mono); font-size: 0.95rem; letter-spacing: 0.08em; text-transform: uppercase;
+            color: var(--text-faint);
+        }
+        .showcase-placeholder.is-visible { display: flex; }
+
+        /* ---------- Pricing ---------- */
+        .pricing { margin-bottom: 6rem; }
+        .pricing-grid {
+            display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.8rem;
+            max-width: 880px; margin: 0 auto;
+        }
+        .pricing-card {
+            background: linear-gradient(165deg, rgba(255,255,255,0.045), rgba(255,255,255,0.01));
+            border: 1px solid var(--line);
+            border-radius: var(--radius-lg);
+            backdrop-filter: blur(20px);
+            padding: 2.6rem;
+            transition: border-color 0.3s, transform 0.3s;
+        }
+        .pricing-card:hover { transform: translateY(-4px); border-color: var(--line-strong); }
+        .pricing-card.is-featured { border-color: rgba(124,92,255,0.45); box-shadow: 0 0 0 1px rgba(124,92,255,0.2), 0 30px 70px -30px rgba(124,92,255,0.35); }
+
+        .plan-badge {
+            display: inline-block; font-family: var(--font-mono); font-size: 0.7rem;
+            letter-spacing: 0.08em; text-transform: uppercase; color: var(--violet);
+            background: var(--violet-soft); border: 1px solid rgba(124,92,255,0.3);
+            border-radius: 100px; padding: 0.35rem 0.9rem; margin-bottom: 1.2rem;
+        }
+        .plan-name { font-family: var(--font-display); font-size: 1.6rem; font-weight: 700; margin-bottom: 1.4rem; }
+        .plan-price { display: flex; align-items: flex-start; margin-bottom: 1.8rem; font-family: var(--font-display); }
+        .plan-price .currency { font-size: 1.6rem; color: var(--text-dim); font-weight: 600; margin-top: 0.4rem; }
+        .plan-price .amount { font-size: 3.6rem; font-weight: 800; margin: 0 0.2rem; }
+        .plan-price .period { font-size: 1rem; color: var(--text-faint); align-self: flex-end; margin-bottom: 0.7rem; font-family: var(--font-mono); }
+
+        .plan-features { list-style: none; margin-bottom: 2rem; display: flex; flex-direction: column; gap: 0.75rem; }
+        .plan-features li { display: flex; align-items: baseline; gap: 0.6rem; color: var(--text-dim); font-size: 0.98rem; }
+        .plan-features li::before { content: '›'; color: var(--lime); font-family: var(--font-mono); font-weight: 700; }
+
+        .btn-plan { width: 100%; }
+
+        /* ---------- Payments ---------- */
+        .payment-methods {
+            text-align: center; margin-top: 4.5rem; padding: 2.6rem;
+            background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg);
+        }
+        .payment-icons { display: flex; justify-content: center; gap: 1.4rem; flex-wrap: wrap; margin-bottom: 1.4rem; }
+        .payment-badge {
+            display: flex; align-items: center; gap: 0.7rem;
+            padding: 0.9rem 1.6rem;
+            background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-md);
+            transition: all 0.25s; cursor: pointer;
+        }
+        .payment-badge:hover { border-color: var(--line-strong); transform: translateY(-2px); }
+        .payment-badge.is-active { border-color: var(--violet); background: var(--violet-soft); box-shadow: 0 10px 30px -14px rgba(124,92,255,0.5); }
+        .payment-badge.crypto.is-active { border-color: rgba(255,255,255,0.5); background: rgba(255,255,255,0.06); }
+        .payment-badge.osrs-gp.is-active { border-color: var(--gold); background: rgba(255,210,77,0.1); }
+        .payment-icon { font-size: 1.4rem; }
+        .payment-badge span:last-child { font-family: var(--font-mono); font-size: 0.85rem; color: var(--text); text-transform: uppercase; letter-spacing: 0.04em; }
+        .payment-note { color: var(--text-faint); font-size: 0.9rem; font-family: var(--font-mono); margin-bottom: 1.6rem; }
+
+        /* ---------- Footer ---------- */
+        footer {
+            border-top: 1px solid var(--line);
+            padding: 2.6rem 5%;
+            text-align: center;
+            position: relative; z-index: 10;
+        }
+        .footer-status { display: inline-flex; align-items: center; gap: 0.5rem; font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-faint); margin-top: 0.8rem; }
+        .footer-text { color: var(--text-faint); font-size: 0.92rem; }
+
+        /* ---------- Responsive ---------- */
+        @media (max-width: 980px) {
+            .hero { grid-template-columns: 1fr; gap: 3rem; }
+            .nav-center { display: none; }
+            .bento-row { grid-template-columns: 1fr 1fr; }
+            .pricing-grid { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 620px) {
+            .bento-row { grid-template-columns: 1fr; }
+            .bento-hero { flex-direction: column; text-align: center; }
+            .bento-hero .behavior-tags { justify-content: center; }
+            .hero-ctas { flex-direction: column; align-items: stretch; }
+            .dash-stats { grid-template-columns: 1fr; }
+            .dash-stat { border-right: none; border-bottom: 1px solid var(--line); }
+            .status-strip-inner { flex-direction: column; align-items: flex-start; }
+            .status-metrics { gap: 1.2rem; }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-grid"></div>
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+
+    <header>
+        <nav>
+            <a class="logo" href="/" aria-label="UG Plugins home">
+                <span class="logo-mark">UG</span>
+                <span class="logo-text"><strong>PLUGINS</strong></span>
+            </a>
+            <div class="nav-center">
+                <a href="#features">Features</a>
+                <a href="#showcase">Showcase</a>
+                <a href="#pricing">Pricing</a>
+                <a href="plugins/">Plugins</a>
+            </div>
+            <div class="nav-right">
+                <a href="https://discord.com/invite/jHueD8YGKU" target="_blank" class="icon-btn" aria-label="Join our Discord">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <path d="M19.54 3.16A17.3 17.3 0 0 0 15.72 2a11.53 11.53 0 0 0-.53 1.08 16.7 16.7 0 0 0-4.38 0A11.53 11.53 0 0 0 10.28 2a17.3 17.3 0 0 0-3.82 1.16A17.78 17.78 0 0 0 2.5 14.44a17.24 17.24 0 0 0 5.2 2.66 12.9 12.9 0 0 0 1.1-1.79c-.6-.22-1.18-.5-1.72-.83.14-.1.27-.2.4-.3a12.33 12.33 0 0 0 10.03 0c.13.1.26.2.4.3-.54.33-1.12.6-1.72.83.32.63.69 1.23 1.1 1.79a17.24 17.24 0 0 0 5.2-2.66 17.8 17.8 0 0 0-3.97-11.28ZM8.9 13.5c-1.02 0-1.85-.93-1.85-2.08 0-1.15.82-2.08 1.85-2.08 1.03 0 1.86.93 1.85 2.08 0 1.15-.82 2.08-1.85 2.08Zm6.2 0c-1.02 0-1.85-.93-1.85-2.08 0-1.15.82-2.08 1.85-2.08 1.03 0 1.86.93 1.85 2.08 0 1.15-.82 2.08-1.85 2.08Z" />
+                    </svg>
+                </a>
+                <a href="/member/" class="btn btn-ghost btn-sm">Member Area</a>
+            </div>
+        </nav>
+    </header>
+
+    <div class="hero-wrap">
+        <div class="hero">
+            <div>
+                <div class="hero-pill">
+                    <span class="pulse-dot"></span>
+                    <span class="live-num" id="heroLiveCount">1,284</span> accounts running right now
+                </div>
+                <h1>Automation that plays the<br>long game<span class="accent">.</span></h1>
+                <p class="subtitle">PvP, PvM, and skilling plugins for RuneLite. 50+ plugins, one subscription.</p>
+                <div class="hero-ctas">
+                    <a href="/member/" class="btn btn-violet btn-lg">Open Member Area</a>
+                    <a href="/plugins/" class="btn btn-outline btn-lg">See All Plugins</a>
+                </div>
+                <p class="trust-line">Runs on <strong>RuneLite</strong> · works with <strong>Jagex Launcher</strong> · <strong>6,000+</strong> players in Discord</p>
+            </div>
+
+            <div class="dash reveal">
+                <div class="dash-bar">
+                    <span class="dash-dot"></span><span class="dash-dot"></span><span class="dash-dot"></span>
+                    <span class="dash-title">ug-plugins — live session example</span>
+                </div>
+                <div class="dash-stats">
+                    <div class="dash-stat">
+                        <span class="label">XP GAINED PER HR</span>
+                        <span class="value" id="statXp">0</span>
+                    </div>
+                    <div class="dash-stat">
+                        <span class="label">UPTIME</span>
+                        <span class="value gold" id="statGp">0</span>
+                    </div>
+                    <div class="dash-stat">
+                        <span class="label">Status</span>
+                        <span class="value lime">Active</span>
+                    </div>
+                </div>
+                <div class="dash-log" id="dashLog" aria-hidden="true"></div>
+            </div>
+        </div>
+    </div>
+
+
+
+    <section class="features" id="features">
+        <div class="section-head reveal">
+            <span class="eyebrow">/capabilities</span>
+            <h2>What's running under the hood</h2>
+            <p>Every plugin is built around the same core: low overhead, human-shaped behavior, and configs you actually control.</p>
+        </div>
+        <div class="bento">
+            <div class="bento-card bento-hero reveal">
+                <div class="icon-box">&#128737;</div>
+                <div class="hero-copy">
+                    <h3 style="text-align: center;">Looks human because it acts human</h3>
+                    <p>Randomized reaction time, mouse paths, and break patterns instead of robotic precision. Behavior is modeled on real play data, not a fixed script.</p>
+                    <div class="behavior-tags">
+                        <span>Randomized timing</span>
+                        <span>Human mouse paths</span>
+                        <span>Break scheduling</span>
+                    </div>
+                </div>
+            </div>
+            <div class="bento-row">
+                <div class="bento-card reveal">
+                    <div class="icon-box">&#9889;</div>
+                    <h3>Built for speed</h3>
+                    <p>Tick-accurate timing with minimal overhead, so plugins keep pace without dragging down your client.</p>
+                </div>
+                <div class="bento-card reveal">
+                    <div class="icon-box">&#127900;</div>
+                    <h3>Tuned to your playstyle</h3>
+                    <p>Deep config options for every plugin — break schedules, target priority, risk tolerance, all yours to set.</p>
+                </div>
+                <div class="bento-card reveal">
+                    <div class="icon-box">&#128260;</div>
+                    <h3>Stays updated automatically</h3>
+                    <p>Plugins update themselves the moment a seasonal mode or weekly patch lands.</p>
+                </div>
+                <div class="bento-card reveal">
+                    <div class="icon-box">&#129513;</div>
+                    <h3>Drops right into RuneLite</h3>
+                    <p>Installs alongside your existing RuneLite setup — keeps your plugin hub, overlays, and settings exactly as you left them. Works with the Jagex Launcher too.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="showcase" id="showcase">
+        <div class="section-head reveal">
+            <span class="eyebrow">/showcase</span>
+            <h2>Watch it run</h2>
+            <p>A look at the plugins in motion across PvP, PvM, and skilling.</p>
+        </div>
+        <div class="showcase-toggle reveal" role="tablist" aria-label="Showcase mode">
+            <span class="toggle-indicator" aria-hidden="true"></span>
+            <button type="button" class="is-active" data-showcase="pvp" role="tab" aria-selected="true">PVP</button>
+            <button type="button" data-showcase="pve" role="tab" aria-selected="false">PVE</button>
+            <button type="button" data-showcase="skilling" role="tab" aria-selected="false">Skilling</button>
+        </div>
+        <div class="device-frame reveal">
+            <div class="device-bar">
+                <span class="dash-dot"></span><span class="dash-dot"></span><span class="dash-dot"></span>
+                <span class="dash-title">showcase.mp4</span>
+            </div>
+            <div class="showcase-video">
+                <div class="showcase-placeholder">Showcase coming soon</div>
+                <div class="yt-wrap is-active" id="showcasePvp" data-video-id="gAfqyM50Yzw">
+                    <div id="ytTargetPvp"></div>
+                </div>
+                <div class="yt-wrap" id="showcasePve" data-video-id="">
+                    <div id="ytTargetPve"></div>
+                </div>
+                <div class="yt-wrap" id="showcaseSkilling" data-video-id="">
+                    <div id="ytTargetSkilling"></div>
+                </div>
+                <div class="yt-volume" id="ytVolume">
+                    <button type="button" class="yt-mute-btn" id="ytMuteBtn" aria-label="Unmute video">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                            <path d="M4 9h3l5-4v14l-5-4H4z"/>
+                            <line x1="16" y1="9" x2="22" y2="15"/>
+                            <line x1="22" y1="9" x2="16" y2="15"/>
+                        </svg>
+                    </button>
+                    <input type="range" id="ytVolumeSlider" min="0" max="100" value="0" aria-label="Volume">
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="pricing" id="pricing">
+        <div class="section-head reveal">
+            <span class="eyebrow">/pricing</span>
+            <h2>Pick your setup</h2>
+            <p>One subscription. Every plugin. Cancel any time.</p>
+        </div>
+
+        <div class="pricing-grid">
+            <div class="pricing-card is-featured reveal">
+                <div class="plan-badge">Most popular</div>
+                <h3 class="plan-name">Standard</h3>
+                <div class="plan-price">
+                    <span class="currency">$</span>
+                    <span class="amount">20</span>
+                    <span class="period">/month</span>
+                </div>
+                <ul class="plan-features">
+                    <li>All premium plugins</li>
+                    <li>1 device license</li>
+                    <li>Unlimited instances</li>
+                    <li>Automatic updates</li>
+                    <li>Discord support</li>
+                    <li>Custom configurations</li>
+                </ul>
+                <button class="btn btn-violet btn-lg btn-plan" onclick="window.location.href='#payments'">Start Standard plan</button>
+            </div>
+
+            <div class="pricing-card reveal">
+                <h3 class="plan-name">Extended</h3>
+                <div class="plan-price">
+                    <span class="currency">$</span>
+                    <span class="amount">30</span>
+                    <span class="period">/month</span>
+                </div>
+                <ul class="plan-features">
+                    <li>All premium plugins</li>
+                    <li>2 device licenses</li>
+                    <li>Unlimited instances</li>
+                    <li>Automatic updates</li>
+                    <li>Discord support</li>
+                    <li>Custom configurations</li>
+                </ul>
+                <button class="btn btn-ghost btn-lg btn-plan" onclick="window.location.href='#payments'">Start Extended plan</button>
+            </div>
+        </div>
+
+        <div class="payment-methods reveal" id="payments">
+            <span class="eyebrow" style="justify-content:center; display:flex;">/payment methods</span>
+            <div class="payment-icons">
+                <div class="payment-badge" data-note="PayPal accepted for instant access." data-cta-text="Buy Now" data-cta-href="/member/">
+                    <span class="payment-icon">&#128179;</span>
+                    <span>PayPal</span>
+                </div>
+                <div class="payment-badge crypto" data-note="Crypto accepted: BTC / LTC / ETH." data-cta-text="Join Our Discord" data-cta-href="https://discord.com/invite/jHueD8YGKU">
+                    <span class="payment-icon">&#8383;</span>
+                    <span>Crypto</span>
+                </div>
+                <div class="payment-badge osrs-gp is-active" data-note="OSRS GP accepted at equivalent market rates." data-cta-text="Join Our Discord" data-cta-href="https://discord.com/invite/jHueD8YGKU">
+                    <span class="payment-icon">&#129689;</span>
+                    <span>OSRS GP</span>
+                </div>
+            </div>
+            <p class="payment-note" id="paymentNote">OSRS GP accepted at equivalent market rates.</p>
+            <a id="paymentCta" href="https://discord.com/invite/jHueD8YGKU" class="btn btn-violet btn-lg" target="_blank">Join Our Discord</a>
+        </div>
+    </section>
+
+    <footer>
+        <p class="footer-text">© 2026 UG Plugins. Advanced RuneLite automation for the modern player.</p>
+        <div class="footer-status">
+            <span class="pulse-dot" style="background:var(--lime); box-shadow:0 0 0 3px var(--lime-soft);"></span>
+            UG Plugins: Online
+        </div>
+    </footer>
+
+    <script src="https://www.youtube.com/iframe_api"></script>
+    <script>
+        // Nav blur on scroll
+        (function () {
+            const header = document.querySelector('header');
+            const onScroll = () => header.classList.toggle('is-scrolled', window.scrollY > 8);
+            window.addEventListener('scroll', onScroll, { passive: true });
+            onScroll();
+        })();
+
+        // Scroll reveal
+        (function () {
+            const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const items = document.querySelectorAll('.reveal');
+            if (reduced || !('IntersectionObserver' in window)) {
+                items.forEach((el) => el.classList.add('is-visible'));
+                return;
+            }
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach((entry) => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('is-visible');
+                        observer.unobserve(entry.target);
+                    }
+                });
+            }, { threshold: 0.15 });
+            items.forEach((el) => observer.observe(el));
+        })();
+
+        // Animated counters + live ticking dashboard numbers
+        (function () {
+            const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+            function animate(el, from, to, duration, fmt) {
+                if (reduced) { el.textContent = fmt(to); return; }
+                const start = performance.now();
+                function tick(now) {
+                    const p = Math.min((now - start) / duration, 1);
+                    const eased = 1 - Math.pow(1 - p, 3);
+                    el.textContent = fmt(Math.round(from + (to - from) * eased));
+                    if (p < 1) requestAnimationFrame(tick);
+                }
+                requestAnimationFrame(tick);
+            }
+
+            const fmtPlain = (n) => n.toLocaleString();
+            const fmtGp = (n) => (n / 1000000).toFixed(1) + 'M';
+
+            const xpEl = document.getElementById('statXp');
+            const gpEl = document.getElementById('statGp');
+			const fmtPercent = (n) => (n / 100).toFixed(2) + '%';
+            if (xpEl) animate(xpEl, 0, 78230, 1400, fmtPlain);
+            if (gpEl) animate(gpEl, 0, 9999, 1400, fmtPercent);
+
+            const accountsEl = document.getElementById('metricAccounts');
+            const accountsHeroEl = document.getElementById('heroLiveCount');
+            const gpMetricEl = document.getElementById('metricGp');
+            let accounts = 1284;
+            let gpTotal = 14200000;
+
+            if (!reduced) {
+                setInterval(() => {
+                    accounts += Math.floor(Math.random() * 5) - 1;
+                    gpTotal += Math.floor(Math.random() * 80000);
+                    if (accountsEl) accountsEl.textContent = fmtPlain(accounts);
+                    if (accountsHeroEl) accountsHeroEl.textContent = fmtPlain(accounts);
+                    if (gpMetricEl) gpMetricEl.textContent = fmtGp(gpTotal);
+                }, 3200);
+            }
+
+            // Activity log
+            const logEl = document.getElementById('dashLog');
+            if (logEl) {
+                const lines = [
+                    ['ug.advanced-swapper', 'fishing complete', 'ok'],
+                    ['ug.plugins', 'human delay 340ms', 'info'],
+                    ['ug.bank', 'inventory full → banking', 'ok'],
+                    ['ug.world-walker', 'walking to bank', 'ok'],
+                    ['ug.break-handler', 'break scheduled in 14m', 'info'],
+					['ug.advanced-swapper', 'object:Fishing spot:Harpoon', 'ok'],
+                    ['ug.repeater', 'waiting for idle', 'ok'],
+                    ['ug.discord-bot', 'level up: fishing 87', 'ok'],
+                ];
+                let i = 0;
+                function pad(n) { return n < 10 ? '0' + n : n; }
+                function timestamp() {
+                    const d = new Date();
+                    return '[' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) + ']';
+                }
+                function pushLine() {
+                    const [plugin, msg, type] = lines[i % lines.length];
+                    i++;
+                    const row = document.createElement('div');
+                    row.className = 'line';
+                    row.innerHTML = '<span class="ts">' + timestamp() + '</span><span class="' + type + '">' + plugin + '</span><span>→ ' + msg + '</span>';
+                    logEl.appendChild(row);
+                    while (logEl.children.length > 5) {
+                        logEl.removeChild(logEl.firstChild);
+                    }
+                }
+                pushLine(); pushLine(); pushLine();
+                if (!reduced) setInterval(pushLine, 2600);
+            }
+        })();
+
+        // Showcase toggle + volume — uses the real YouTube IFrame Player API so the
+        // slider controls actual video volume, not just a fake UI element.
+        (function () {
+            const toggle = document.querySelector('.showcase-toggle');
+            const toggleButtons = document.querySelectorAll('.showcase-toggle button');
+            const wraps = {
+                pvp: document.getElementById('showcasePvp'),
+                pve: document.getElementById('showcasePve'),
+                skilling: document.getElementById('showcaseSkilling'),
+            };
+            const targetIds = { pvp: 'ytTargetPvp', pve: 'ytTargetPve', skilling: 'ytTargetSkilling' };
+            const placeholder = document.querySelector('.showcase-placeholder');
+            const volumeBox = document.getElementById('ytVolume');
+            const muteBtn = document.getElementById('ytMuteBtn');
+            const slider = document.getElementById('ytVolumeSlider');
+            if (!toggle || !toggleButtons.length || !wraps.pvp || !wraps.pve || !wraps.skilling || !placeholder || !volumeBox || !muteBtn || !slider) return;
+
+            const ICON_MUTED = '<path d="M4 9h3l5-4v14l-5-4H4z"/><line x1="16" y1="9" x2="22" y2="15"/><line x1="22" y1="9" x2="16" y2="15"/>';
+            const ICON_UNMUTED = '<path d="M4 9h3l5-4v14l-5-4H4z"/><path d="M16 8a5 5 0 0 1 0 8"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>';
+
+            const players = {};
+            let currentMode = 'pvp';
+            let currentVolume = 0;
+            let lastVolume = 50;
+            let apiReady = false;
+
+            const hasRealId = (mode) => {
+                const id = wraps[mode].dataset.videoId;
+                return !!(id && id.trim() && id.indexOf('REPLACE_WITH') !== 0);
+            };
+
+            const updateIcon = () => { muteBtn.innerHTML = currentVolume > 0 ? ICON_UNMUTED : ICON_MUTED; };
+
+            const applyVolume = (mode) => {
+                const p = players[mode];
+                if (!p || typeof p.setVolume !== 'function') return;
+                if (currentVolume > 0) { p.unMute(); p.setVolume(currentVolume); }
+                else { p.mute(); }
+            };
+
+            const createPlayer = (mode) => {
+                if (!apiReady || !hasRealId(mode) || players[mode]) return;
+                const videoId = wraps[mode].dataset.videoId.trim();
+                players[mode] = new YT.Player(targetIds[mode], {
+                    videoId: videoId,
+                    playerVars: {
+                        autoplay: 0, controls: 0, modestbranding: 1, rel: 0,
+                        disablekb: 1, fs: 0, iv_load_policy: 3, playsinline: 1,
+                        loop: 1, playlist: videoId, origin: window.location.origin
+                    },
+                    events: {
+                        onReady: (e) => {
+                            e.target.mute();
+                            if (mode === currentMode) e.target.playVideo();
+                        }
+                    }
+                });
+            };
+
+            const setActive = (mode) => {
+                currentMode = mode;
+
+                Object.keys(wraps).forEach((key) => {
+                    wraps[key].classList.toggle('is-active', key === mode);
+                });
+                toggleButtons.forEach((btn) => {
+                    const active = btn.dataset.showcase === mode;
+                    btn.classList.toggle('is-active', active);
+                    btn.setAttribute('aria-selected', active ? 'true' : 'false');
+                });
+                const x = mode === 'pvp' ? '0%' : (mode === 'pve' ? '100%' : '200%');
+                toggle.style.setProperty('--toggle-x', x);
+
+                Object.keys(players).forEach((key) => {
+                    const p = players[key];
+                    if (!p || typeof p.pauseVideo !== 'function') return;
+                    if (key === mode) { applyVolume(key); p.playVideo(); }
+                    else { p.pauseVideo(); }
+                });
+
+                if (hasRealId(mode)) {
+                    placeholder.classList.remove('is-visible');
+                    volumeBox.classList.add('is-visible');
+                    createPlayer(mode);
+                } else {
+                    placeholder.classList.add('is-visible');
+                    volumeBox.classList.remove('is-visible');
+                }
+            };
+
+            slider.addEventListener('input', () => {
+                currentVolume = parseInt(slider.value, 10) || 0;
+                if (currentVolume > 0) lastVolume = currentVolume;
+                updateIcon();
+                applyVolume(currentMode);
+            });
+
+            muteBtn.addEventListener('click', () => {
+                currentVolume = currentVolume > 0 ? 0 : (lastVolume || 50);
+                slider.value = currentVolume;
+                updateIcon();
+                applyVolume(currentMode);
+            });
+
+            toggleButtons.forEach((btn) => {
+                btn.addEventListener('click', () => setActive(btn.dataset.showcase));
+            });
+
+            window.onYouTubeIframeAPIReady = () => {
+                apiReady = true;
+                Object.keys(wraps).forEach(createPlayer);
+            };
+
+            updateIcon();
+            setActive('pvp');
+        })();
+
+        // Payment badge toggle (unchanged behavior)
+        (function () {
+            const badges = document.querySelectorAll('.payment-badge');
+            const note = document.getElementById('paymentNote');
+            const cta = document.getElementById('paymentCta');
+            if (!badges.length || !note || !cta) return;
+
+            const setActiveBadge = (badge) => {
+                badges.forEach((item) => item.classList.remove('is-active'));
+                badge.classList.add('is-active');
+                const nextNote = badge.getAttribute('data-note');
+                const nextText = badge.getAttribute('data-cta-text');
+                const nextHref = badge.getAttribute('data-cta-href');
+                if (nextNote) note.textContent = nextNote;
+                if (nextText) cta.textContent = nextText;
+                if (nextHref) cta.setAttribute('href', nextHref);
+                if (nextHref && nextHref.indexOf('discord.com') !== -1) {
+                    cta.setAttribute('target', '_blank');
+                } else {
+                    cta.removeAttribute('target');
+                }
+            };
+
+            badges.forEach((badge) => {
+                badge.addEventListener('click', () => setActiveBadge(badge));
+            });
+        })();
+    </script>
+</body>
+</html>
