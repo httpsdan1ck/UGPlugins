@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -423,9 +423,10 @@
         .showcase-video { position: relative; min-height: 220px; background: var(--void); }
         .yt-wrap { position: relative; width: 100%; aspect-ratio: 16 / 9; display: none; }
         .yt-wrap.is-active { display: block; }
-        .yt-wrap iframe {
+        .yt-wrap video {
             position: absolute; inset: 0;
             width: 100%; height: 100%;
+            object-fit: cover;
             border: 0;
             pointer-events: none; /* blocks clicks on the video itself; only our volume control below is interactive */
         }
@@ -684,14 +685,20 @@
             </div>
             <div class="showcase-video">
                 <div class="showcase-placeholder">Showcase coming soon</div>
-                <div class="yt-wrap is-active" id="showcasePvp" data-video-id="gAfqyM50Yzw">
-                    <div id="ytTargetPvp"></div>
+                <div class="yt-wrap is-active" id="showcasePvp" data-video-src="videos/showcase-pvp.mp4">
+                    <video id="videoPvp" muted loop playsinline preload="metadata" disablePictureInPicture>
+                        <source src="videos/showcase-pvp.mp4" type="video/mp4">
+                    </video>
                 </div>
-                <div class="yt-wrap" id="showcasePve" data-video-id="">
-                    <div id="ytTargetPve"></div>
+                <div class="yt-wrap" id="showcasePve" data-video-src="">
+                    <video id="videoPve" muted loop playsinline preload="metadata" disablePictureInPicture>
+                        <source src="" type="video/mp4">
+                    </video>
                 </div>
-                <div class="yt-wrap" id="showcaseSkilling" data-video-id="">
-                    <div id="ytTargetSkilling"></div>
+                <div class="yt-wrap" id="showcaseSkilling" data-video-src="">
+                    <video id="videoSkilling" muted loop playsinline preload="metadata" disablePictureInPicture>
+                        <source src="" type="video/mp4">
+                    </video>
                 </div>
                 <div class="yt-volume" id="ytVolume">
                     <button type="button" class="yt-mute-btn" id="ytMuteBtn" aria-label="Unmute video">
@@ -782,7 +789,6 @@
         </div>
     </footer>
 
-    <script src="https://www.youtube.com/iframe_api"></script>
     <script>
         // Nav blur on scroll
         (function () {
@@ -887,8 +893,8 @@
             }
         })();
 
-        // Showcase toggle + volume — uses the real YouTube IFrame Player API so the
-        // slider controls actual video volume, not just a fake UI element.
+        // Showcase toggle + volume — drives native HTML5 <video> elements
+        // (self-hosted mp4s) so the slider controls real video volume.
         (function () {
             const toggle = document.querySelector('.showcase-toggle');
             const toggleButtons = document.querySelectorAll('.showcase-toggle button');
@@ -897,7 +903,11 @@
                 pve: document.getElementById('showcasePve'),
                 skilling: document.getElementById('showcaseSkilling'),
             };
-            const targetIds = { pvp: 'ytTargetPvp', pve: 'ytTargetPve', skilling: 'ytTargetSkilling' };
+            const videos = {
+                pvp: document.getElementById('videoPvp'),
+                pve: document.getElementById('videoPve'),
+                skilling: document.getElementById('videoSkilling'),
+            };
             const placeholder = document.querySelector('.showcase-placeholder');
             const volumeBox = document.getElementById('ytVolume');
             const muteBtn = document.getElementById('ytMuteBtn');
@@ -907,43 +917,22 @@
             const ICON_MUTED = '<path d="M4 9h3l5-4v14l-5-4H4z"/><line x1="16" y1="9" x2="22" y2="15"/><line x1="22" y1="9" x2="16" y2="15"/>';
             const ICON_UNMUTED = '<path d="M4 9h3l5-4v14l-5-4H4z"/><path d="M16 8a5 5 0 0 1 0 8"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>';
 
-            const players = {};
             let currentMode = 'pvp';
             let currentVolume = 0;
             let lastVolume = 50;
-            let apiReady = false;
 
-            const hasRealId = (mode) => {
-                const id = wraps[mode].dataset.videoId;
-                return !!(id && id.trim() && id.indexOf('REPLACE_WITH') !== 0);
+            const hasRealSrc = (mode) => {
+                const src = wraps[mode].dataset.videoSrc;
+                return !!(src && src.trim());
             };
 
             const updateIcon = () => { muteBtn.innerHTML = currentVolume > 0 ? ICON_UNMUTED : ICON_MUTED; };
 
             const applyVolume = (mode) => {
-                const p = players[mode];
-                if (!p || typeof p.setVolume !== 'function') return;
-                if (currentVolume > 0) { p.unMute(); p.setVolume(currentVolume); }
-                else { p.mute(); }
-            };
-
-            const createPlayer = (mode) => {
-                if (!apiReady || !hasRealId(mode) || players[mode]) return;
-                const videoId = wraps[mode].dataset.videoId.trim();
-                players[mode] = new YT.Player(targetIds[mode], {
-                    videoId: videoId,
-                    playerVars: {
-                        autoplay: 0, controls: 0, modestbranding: 1, rel: 0,
-                        disablekb: 1, fs: 0, iv_load_policy: 3, playsinline: 1,
-                        loop: 1, playlist: videoId, origin: window.location.origin
-                    },
-                    events: {
-                        onReady: (e) => {
-                            e.target.mute();
-                            if (mode === currentMode) e.target.playVideo();
-                        }
-                    }
-                });
+                const v = videos[mode];
+                if (!v) return;
+                if (currentVolume > 0) { v.muted = false; v.volume = currentVolume / 100; }
+                else { v.muted = true; }
             };
 
             const setActive = (mode) => {
@@ -960,17 +949,16 @@
                 const x = mode === 'pvp' ? '0%' : (mode === 'pve' ? '100%' : '200%');
                 toggle.style.setProperty('--toggle-x', x);
 
-                Object.keys(players).forEach((key) => {
-                    const p = players[key];
-                    if (!p || typeof p.pauseVideo !== 'function') return;
-                    if (key === mode) { applyVolume(key); p.playVideo(); }
-                    else { p.pauseVideo(); }
+                Object.keys(videos).forEach((key) => {
+                    const v = videos[key];
+                    if (!v) return;
+                    if (key === mode) { applyVolume(key); v.play().catch(() => {}); }
+                    else { v.pause(); }
                 });
 
-                if (hasRealId(mode)) {
+                if (hasRealSrc(mode)) {
                     placeholder.classList.remove('is-visible');
                     volumeBox.classList.add('is-visible');
-                    createPlayer(mode);
                 } else {
                     placeholder.classList.add('is-visible');
                     volumeBox.classList.remove('is-visible');
@@ -994,11 +982,6 @@
             toggleButtons.forEach((btn) => {
                 btn.addEventListener('click', () => setActive(btn.dataset.showcase));
             });
-
-            window.onYouTubeIframeAPIReady = () => {
-                apiReady = true;
-                Object.keys(wraps).forEach(createPlayer);
-            };
 
             updateIcon();
             setActive('pvp');
